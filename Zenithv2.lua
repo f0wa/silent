@@ -138,7 +138,6 @@ local HttpService = game:GetService("HttpService")
 local LocalPlayer = player
 local Camera = Workspace.CurrentCamera
 
-
 local Config = {
     TrackingEnabled = false,
     Smoothness = 0.25,
@@ -159,8 +158,7 @@ local Config = {
     BoxColor = Color3.fromRGB(255, 80, 80),
 
     WallCheck = true,
-    
-    
+
     BigHead = false,
     BigHeadSize = 5,
     Fly = false,
@@ -220,7 +218,6 @@ local Config = {
     TriggerbotFOVColor = Color3.fromRGB(160, 90, 255),
     TriggerbotFOVTargetColor = Color3.fromRGB(160, 90, 255),
     TriggerbotFOVTransparency = 0.90,
-
 }
 
 local Connections = {}
@@ -231,7 +228,6 @@ if not ESPFolder then
     ESPFolder.Name = "ZenithESP"
     ESPFolder.Parent = Workspace
 end
-
 
 local function connect(signal, callback)
     local c = signal:Connect(callback)
@@ -369,7 +365,6 @@ local function getTarget(fovRadius)
     return bestPlayer
 end
 
-
 local TriggerbotLastShot = 0
 local TriggerbotFOVCircle = nil
 local TriggerbotFOVStroke = nil
@@ -476,7 +471,6 @@ notificationLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
 notificationLayout.Padding = UDim.new(0, 8)
 notificationLayout.Parent = NotificationHolder
 
-
 local FOVCircle = Instance.new("Frame")
 FOVCircle.Name = "FOVCircle"
 FOVCircle.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -493,7 +487,6 @@ fovStroke.Thickness = 1.5
 fovStroke.Color = Color3.fromRGB(155, 90, 255)
 fovStroke.Transparency = 0.2
 fovStroke.Parent = FOVCircle
-
 
 local AimToggle = Instance.new("TextButton")
 AimToggle.Name = "AimToggle"
@@ -707,7 +700,6 @@ Content.ScrollBarImageTransparency = 0.3
 Content.ScrollingEnabled = true
 Content.Parent = Main
 Instance.new("UICorner", Content).CornerRadius = UDim.new(0, 10)
-
 
 local updateRealHitbox
 
@@ -930,7 +922,6 @@ local function selectTab(name, builder)
     Content.CanvasPosition = Vector2.new(0, 0)
     builder()
 end
-
 
 local function addPadding(parent)
     local padding = Instance.new("UIPadding")
@@ -1270,14 +1261,19 @@ local function createSlider(text, min, max, step, value, callback, formatter)
     return holder
 end
 
-
 local MainTab = createTabButton("Main", "crosshair")
 local VisualTab = createTabButton("ESP", "eye")
 local GarapalTab = createTabButton("Mics", "globe")
 local TeleportTab = createTabButton("Teleport", "user-round")
 local AboutTab = createTabButton("About", "info")
 
+-- ============================================================================
+-- FIX 1: forward declarations (sa2SetEnabled, refreshSilentAimButton, refreshTriggerbotButton)
+-- ============================================================================
 local refreshAimModeVisibility
+local sa2SetEnabled
+local refreshSilentAimButton
+local refreshTriggerbotButton
 
 local function updateAimButtonState(enabled)
     Config.TrackingEnabled = enabled
@@ -1305,8 +1301,6 @@ local function updateAimButtonState(enabled)
     if refreshTriggerbotButton then refreshTriggerbotButton() end
     if refreshAimModeVisibility then refreshAimModeVisibility() end
 end
-
-
 
 local SA2 = {
     targetPart = nil,
@@ -1853,7 +1847,10 @@ local function sa2InstallHooks()
     end
 end
 
-local function sa2SetEnabled(enabled)
+-- ============================================================================
+-- FIX 2: assign to the forward-declared local (no more shadow)
+-- ============================================================================
+sa2SetEnabled = function(enabled)
     Config.SilentAimHK = enabled
 
     if enabled then
@@ -1865,7 +1862,6 @@ local function sa2SetEnabled(enabled)
         notify("Silent Aim OFF")
     end
 end
-
 
 local refreshMainUI
 
@@ -1970,7 +1966,11 @@ local function createFeatureAimButton(name, text, position, getEnabled, setEnabl
     return button, refresh
 end
 
-local SilentAimToggle, refreshSilentAimButton = createFeatureAimButton(
+-- ============================================================================
+-- FIX 3: split declaration — assign to the forward-declared locals
+-- ============================================================================
+local SilentAimToggle
+SilentAimToggle, refreshSilentAimButton = createFeatureAimButton(
     "SilentAimToggle",
     "SILENT",
     UDim2.new(0, 135, 1, -15),
@@ -1991,7 +1991,7 @@ local SilentAimToggle, refreshSilentAimButton = createFeatureAimButton(
     function() return Config.SilentAimButtonLocked end,
     function(v) Config.SilentAimButtonLocked = v end,
     function(v)
-        refreshSilentAimButton()
+        if refreshSilentAimButton then refreshSilentAimButton() end
         if refreshAimModeVisibility then refreshAimModeVisibility() end
         task.defer(function()
             if refreshMainUI then refreshMainUI() end
@@ -1999,7 +1999,8 @@ local SilentAimToggle, refreshSilentAimButton = createFeatureAimButton(
     end
 )
 
-local TriggerbotToggle, refreshTriggerbotButton = createFeatureAimButton(
+local TriggerbotToggle
+TriggerbotToggle, refreshTriggerbotButton = createFeatureAimButton(
     "TriggerbotToggle",
     "TRIGGER",
     UDim2.new(0, 195, 1, -15),
@@ -2022,7 +2023,7 @@ local TriggerbotToggle, refreshTriggerbotButton = createFeatureAimButton(
     function() return Config.TriggerbotButtonLocked end,
     function(v) Config.TriggerbotButtonLocked = v end,
     function(v)
-        refreshTriggerbotButton()
+        if refreshTriggerbotButton then refreshTriggerbotButton() end
         if refreshAimModeVisibility then refreshAimModeVisibility() end
         task.defer(function()
             if refreshMainUI then refreshMainUI() end
@@ -2043,9 +2044,9 @@ refreshAimModeVisibility = function()
 
     AimToggle.Text = Config.TrackingEnabled and "ON" or "AIM"
     if Config.TrackingEnabled == true then
-        AimToggle.BackgroundColor3 = Color3.fromRGB(145, 75, 235) -- ON
+        AimToggle.BackgroundColor3 = Color3.fromRGB(145, 75, 235)
     else
-        AimToggle.BackgroundColor3 = Color3.fromRGB(235, 65, 65) -- OFF
+        AimToggle.BackgroundColor3 = Color3.fromRGB(235, 65, 65)
     end
 
     if refreshSilentAimButton then refreshSilentAimButton() end
@@ -2125,8 +2126,6 @@ if Window and type(Window.OnDestroy) == "function" then
     end)
 end
 
-
-
 local function createWarningMessage()
     local frame = Instance.new("Frame")
     frame.Size = UDim2.new(1, 0, 0, 58)
@@ -2161,6 +2160,7 @@ local function createWarningMessage()
 
     return frame
 end
+
 local function buildMain()
     createContentLayout()
 
@@ -2168,21 +2168,21 @@ local function buildMain()
 
     if not Config.TrackingEnabled and not Config.Triggerbot then
         createSimpleToggle("Silent aim", Config.SilentAimHK, function(v)
-        if v then
-            Config.TrackingEnabled = false
-            Config.Triggerbot = false
-            if TriggerbotFOVCircle then
-                TriggerbotFOVCircle.Visible = false
+            if v then
+                Config.TrackingEnabled = false
+                Config.Triggerbot = false
+                if TriggerbotFOVCircle then
+                    TriggerbotFOVCircle.Visible = false
+                end
+                updateAimButtonState(false)
             end
-            updateAimButtonState(false)
-        end
-        sa2SetEnabled(v)
-        refreshSilentAimButton()
-        refreshTriggerbotButton()
-        if refreshAimModeVisibility then refreshAimModeVisibility() end
-        task.defer(function()
-            selectTab("Main", buildMain)
-        end)
+            sa2SetEnabled(v)
+            if refreshSilentAimButton then refreshSilentAimButton() end
+            if refreshTriggerbotButton then refreshTriggerbotButton() end
+            if refreshAimModeVisibility then refreshAimModeVisibility() end
+            task.defer(function()
+                selectTab("Main", buildMain)
+            end)
         end)
     end
     if Config.SilentAimHK then
@@ -2305,7 +2305,7 @@ local function buildMain()
                 arrowButton.Text = lockOpen and "⌄" or "›"
                 lockCheck.BackgroundColor3 = Config.SilentAimButtonLocked and Color3.fromRGB(145, 75, 235) or Color3.fromRGB(38, 43, 56)
                 lockCheckText.Text = Config.SilentAimButtonLocked and "✓" or ""
-                refreshSilentAimButton()
+                if refreshSilentAimButton then refreshSilentAimButton() end
             end
 
             connect(showButton.MouseButton1Click, function()
@@ -2345,8 +2345,8 @@ local function buildMain()
                 sa2SetEnabled(false)
             end
             updateAimButtonState(v)
-            refreshSilentAimButton()
-            refreshTriggerbotButton()
+            if refreshSilentAimButton then refreshSilentAimButton() end
+            if refreshTriggerbotButton then refreshTriggerbotButton() end
             if refreshAimModeVisibility then refreshAimModeVisibility() end
             task.defer(function()
                 selectTab("Main", buildMain)
@@ -2519,8 +2519,8 @@ local function buildMain()
                 sa2SetEnabled(false)
             end
             Config.Triggerbot = v
-            refreshTriggerbotButton()
-            refreshSilentAimButton()
+            if refreshTriggerbotButton then refreshTriggerbotButton() end
+            if refreshSilentAimButton then refreshSilentAimButton() end
             if refreshAimModeVisibility then refreshAimModeVisibility() end
             if TriggerbotFOVCircle then
                 TriggerbotFOVCircle.Visible = v and Config.TriggerbotFOVVisible
@@ -2659,7 +2659,7 @@ local function buildMain()
                 arrowButton.Text = lockOpen and "⌄" or "›"
                 lockCheck.BackgroundColor3 = Config.TriggerbotButtonLocked and Color3.fromRGB(145, 75, 235) or Color3.fromRGB(38, 43, 56)
                 lockCheckText.Text = Config.TriggerbotButtonLocked and "✓" or ""
-                refreshTriggerbotButton()
+                if refreshTriggerbotButton then refreshTriggerbotButton() end
             end
 
             connect(showButton.MouseButton1Click, function()
@@ -2688,7 +2688,6 @@ local function buildMain()
     if not Config.TrackingEnabled then
         createWarningMessage()
     end
-
 end
 
 refreshMainUI = function()
@@ -2931,7 +2930,6 @@ connect(Players.PlayerAdded, function(player)
     end)
 end)
 
-
 local PCFlyKeys = {
     W = false, A = false, S = false, D = false,
     Space = false, LeftControl = false
@@ -3041,7 +3039,6 @@ connect(RunService.RenderStepped, function(dt)
     end
 end)
 
-
 local function getValidPlayers()
     local result = {}
 
@@ -3121,10 +3118,10 @@ local function createTeleportPlayerButton(player)
     action.AnchorPoint = Vector2.new(1, 0.5)
     action.Position = UDim2.new(1, -10, 0.5, 0)
     action.Size = UDim2.fromOffset(48, 24)
-    action.BackgroundColor3 = Color3.fromRGB(125, 65, 205)
-    action.BackgroundTransparency = 0
+    action.BackgroundColor3 = Color3.fromRGB(45, 32, 68)
+    action.BorderSizePixel = 0
     action.Text = "TP"
-    action.TextColor3 = Color3.new(1, 1, 1)
+    action.TextColor3 = Color3.fromRGB(205, 175, 245)
     action.TextSize = 10
     action.Font = Enum.Font.GothamBold
     action.Parent = button
@@ -3137,1334 +3134,123 @@ local function createTeleportPlayerButton(player)
     return button
 end
 
-local CameraTPButton = nil
-local CameraTPYaw = 0
-local CameraTPPitch = 0
-local CameraTPTouch = nil
-local CameraTPTouchLast = nil
-local CameraTPMouseLook = false
-local CameraTPMouseLast = nil
-
-local function getLocalParts()
-    local character = LocalPlayer.Character
-    if not character then return nil, nil, nil end
-    local humanoid = character:FindFirstChildOfClass("Humanoid")
-    local root = character:FindFirstChild("HumanoidRootPart")
-    return character, humanoid, root
-end
-
-local function getCameraTPRotation(camera)
-    local x, y, _ = camera.CFrame:ToOrientation()
-    CameraTPPitch = math.clamp(x, math.rad(-88), math.rad(88))
-    CameraTPYaw = y
-end
-
-local function updateCameraTPButton()
-    if not CameraTPButton then return end
-    CameraTPButton.Visible = Config.ViewCameraTP
-
-    if Config.CameraTPActive then
-        CameraTPButton.Text = "TP CAM"
-        CameraTPButton.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-        CameraTPButton.TextColor3 = Color3.fromRGB(255, 255, 255)
-
-        if TPHereButton then
-            TPHereButton.Visible = Config.ViewCameraTP
-            TPHereButton.BackgroundColor3 = Color3.fromRGB(125, 65, 205)
-            TPHereButton.Text = "TP HERE"
-        end
-    else
-        CameraTPButton.Text = "TP CAM"
-        CameraTPButton.BackgroundColor3 = Color3.fromRGB(125, 65, 205)
-        CameraTPButton.TextColor3 = Color3.fromRGB(255, 255, 255)
-
-        if TPHereButton then
-            TPHereButton.Visible = false
-        end
-    end
-end
-
-local function stopCameraTP(restoreCamera)
-    local _, humanoid, root = getLocalParts()
-    local camera = Workspace.CurrentCamera
-
-    Config.CameraTPActive = false
-    CameraTPTouch = nil
-    CameraTPTouchLast = nil
-    CameraTPMouseLook = false
-    CameraTPMouseLast = nil
-
-    if root then
-        root.Anchored = false
-        root.AssemblyLinearVelocity = Vector3.zero
-        root.AssemblyAngularVelocity = Vector3.zero
-    end
-
-    if humanoid then
-        humanoid.PlatformStand = false
-        humanoid.AutoRotate = true
-    end
-
-    if restoreCamera and camera then
-        camera.CameraType = Config.CameraTPOriginalType or Enum.CameraType.Custom
-        if Config.CameraTPOriginalSubject and Config.CameraTPOriginalSubject.Parent then
-            camera.CameraSubject = Config.CameraTPOriginalSubject
-        elseif humanoid then
-            camera.CameraSubject = humanoid
-        end
-    end
-
-    Config.CameraTPOriginalType = nil
-    Config.CameraTPOriginalSubject = nil
-    Config.CameraTPOriginalCFrame = nil
-    updateCameraTPButton()
-end
-
-local function startCameraTP()
-    if not Config.ViewCameraTP then
-        notify("Enable View Camera TP first")
-        return
-    end
-
-    local _, humanoid, root = getLocalParts()
-    local camera = Workspace.CurrentCamera
-    if not humanoid or not root or not camera then
-        notify("Character or camera unavailable")
-        return
-    end
-
-    if Config.CameraTPActive then
-        local cameraPosition = camera.CFrame.Position
-        local look = camera.CFrame.LookVector
-        local flatLook = Vector3.new(look.X, 0, look.Z)
-        if flatLook.Magnitude < 0.001 then
-            flatLook = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
-        end
-        if flatLook.Magnitude < 0.001 then
-            flatLook = Vector3.new(0, 0, -1)
-        end
-
-        root.Anchored = false
-        root.CFrame = CFrame.lookAt(cameraPosition, cameraPosition + flatLook.Unit)
-        root.AssemblyLinearVelocity = Vector3.zero
-        root.AssemblyAngularVelocity = Vector3.zero
-
-        Config.CameraTPActive = false
-        humanoid.PlatformStand = false
-        humanoid.AutoRotate = true
-        camera.CameraType = Config.CameraTPOriginalType or Enum.CameraType.Custom
-        if Config.CameraTPOriginalSubject and Config.CameraTPOriginalSubject.Parent then
-            camera.CameraSubject = Config.CameraTPOriginalSubject
-        else
-            camera.CameraSubject = humanoid
-        end
-
-        Config.CameraTPOriginalType = nil
-        Config.CameraTPOriginalSubject = nil
-        Config.CameraTPOriginalCFrame = nil
-        CameraTPTouch = nil
-        CameraTPTouchLast = nil
-        CameraTPMouseLook = false
-        CameraTPMouseLast = nil
-        updateCameraTPButton()
-        notify("Teleported to camera position")
-        return
-    end
-
-    Config.CameraTPOriginalType = camera.CameraType
-    Config.CameraTPOriginalSubject = camera.CameraSubject
-    Config.CameraTPOriginalCFrame = camera.CFrame
-    Config.CameraTPActive = true
-    getCameraTPRotation(camera)
-
-    root.Anchored = true
-    root.AssemblyLinearVelocity = Vector3.zero
-    root.AssemblyAngularVelocity = Vector3.zero
-    humanoid.PlatformStand = false
-    humanoid.AutoRotate = false
-
-    camera.CameraType = Enum.CameraType.Scriptable
-    camera.CFrame = Config.CameraTPOriginalCFrame
-    notify("Camera TP active - joystick moves camera, swipe screen to look")
-    updateCameraTPButton()
-end
-
-connect(UserInputService.InputBegan, function(input)
-    if not Config.CameraTPActive then return end
-
-    if input.UserInputType == Enum.UserInputType.Touch then
-        local camera = Workspace.CurrentCamera
-        local viewport = camera and camera.ViewportSize or Vector2.new(800, 600)
-        local pos = input.Position
-
-        if pos.X >= viewport.X * 0.552 then
-            CameraTPTouch = input
-            CameraTPTouchLast = pos
-        end
-    elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
-        CameraTPMouseLook = true
-        CameraTPMouseLast = input.Position
-    end
-end)
-
-connect(UserInputService.InputChanged, function(input)
-    if not Config.CameraTPActive then return end
-
-    if input.UserInputType == Enum.UserInputType.MouseMovement and CameraTPMouseLook then
-        local current = input.Position
-        if CameraTPMouseLast then
-            local delta = current - CameraTPMouseLast
-            CameraTPYaw -= delta.X * Config.CameraTPSensitivity * 0.01
-            CameraTPPitch = math.clamp(
-                CameraTPPitch - delta.Y * Config.CameraTPSensitivity * 0.01,
-                math.rad(-88),
-                math.rad(88)
-            )
-        end
-        CameraTPMouseLast = current
-    end
-end)
-
-connect(UserInputService.TouchMoved, function(input, _gameProcessed)
-    if not Config.CameraTPActive or input ~= CameraTPTouch then return end
-
-    local current = input.Position
-    if CameraTPTouchLast then
-        local delta = current - CameraTPTouchLast
-        CameraTPYaw -= delta.X * Config.CameraTPSensitivity * 0.01
-        CameraTPPitch = math.clamp(
-            CameraTPPitch - delta.Y * Config.CameraTPSensitivity * 0.01,
-            math.rad(-88),
-            math.rad(88)
-        )
-    end
-    CameraTPTouchLast = current
-end)
-
-connect(UserInputService.InputEnded, function(input)
-    if input == CameraTPTouch then
-        CameraTPTouch = nil
-        CameraTPTouchLast = nil
-    elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
-        CameraTPMouseLook = false
-        CameraTPMouseLast = nil
-    end
-end)
-
-connect(RunService.RenderStepped, function(dt)
-    if not KeyVerified or not Config.CameraTPActive then return end
-
-    local _, humanoid, root = getLocalParts()
-    local camera = Workspace.CurrentCamera
-    if not humanoid or not root or not camera then
-        stopCameraTP(true)
-        return
-    end
-
-    root.Anchored = true
-    root.AssemblyLinearVelocity = Vector3.zero
-    root.AssemblyAngularVelocity = Vector3.zero
-    humanoid.AutoRotate = false
-
-    local cameraPosition = camera.CFrame.Position
-    local rotation = CFrame.Angles(0, CameraTPYaw, 0) * CFrame.Angles(CameraTPPitch, 0, 0)
-    camera.CFrame = CFrame.new(cameraPosition) * rotation
-
-    local moveDir = humanoid.MoveDirection
-    if moveDir.Magnitude > 0.001 then
-        local look = camera.CFrame.LookVector
-        local right = camera.CFrame.RightVector
-
-        local flatRight = Vector3.new(right.X, 0, right.Z)
-        if flatRight.Magnitude > 0.001 then
-            flatRight = flatRight.Unit
-        else
-            flatRight = Vector3.new(1, 0, 0)
-        end
-
-        local flatForward = Vector3.new(look.X, 0, look.Z)
-        if flatForward.Magnitude > 0.001 then
-            flatForward = flatForward.Unit
-        else
-            flatForward = Vector3.new(0, 0, -1)
-        end
-
-        local forwardInput = moveDir:Dot(flatForward)
-        local strafeInput = moveDir:Dot(flatRight)
-        local flyDirection = flatRight * strafeInput + look * forwardInput
-
-        if flyDirection.Magnitude > 0.001 then
-            flyDirection = flyDirection.Unit
-            camera.CFrame = camera.CFrame + flyDirection * math.max(Config.CameraTPSpeed, 1) * dt
-        end
-    end
-end)
-
-connect(LocalPlayer.CharacterAdded, function()
-    if Config.CameraTPActive then
-        task.defer(function()
-            stopCameraTP(true)
-        end)
-    end
-end)
-
-local function createCameraTPFloatingButton()
-    if CameraTPButton and CameraTPButton.Parent then return end
-
-    CameraTPButton = Instance.new("TextButton")
-    CameraTPButton.Name = "CameraTPButton"
-    CameraTPButton.AnchorPoint = Vector2.new(0, 1)
-    CameraTPButton.Position = UDim2.new(0, 135, 1, -15)
-    CameraTPButton.Size = UDim2.fromOffset(105, 48)
-    CameraTPButton.BackgroundColor3 = Color3.fromRGB(125, 65, 205)
-    CameraTPButton.BorderSizePixel = 0
-    CameraTPButton.AutoButtonColor = false
-    CameraTPButton.Text = "TP CAM"
-    CameraTPButton.TextColor3 = Color3.new(1, 1, 1)
-    CameraTPButton.TextSize = 10
-    CameraTPButton.Font = Enum.Font.GothamBold
-    CameraTPButton.Visible = Config.ViewCameraTP
-    CameraTPButton.ZIndex = 100
-    CameraTPButton.Parent = ScreenGui
-    Instance.new("UICorner", CameraTPButton).CornerRadius = UDim.new(0, 12)
-
-    local cameraTPDragging = false
-    local cameraTPDragStart
-    local cameraTPStartPosition
-    local cameraTPMoved = false
-
-    connect(CameraTPButton.InputBegan, function(input)
-        if Config.CameraTPButtonLocked then
-            return
-        end
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-            or input.UserInputType == Enum.UserInputType.Touch then
-            cameraTPDragging = true
-            cameraTPMoved = false
-            cameraTPDragStart = input.Position
-            cameraTPStartPosition = CameraTPButton.Position
-
-            local changed
-            changed = input.Changed:Connect(function()
-                if input.UserInputState == Enum.UserInputState.End then
-                    cameraTPDragging = false
-                    changed:Disconnect()
-                end
-            end)
-        end
-    end)
-
-    connect(UserInputService.InputChanged, function(input)
-        if cameraTPDragging
-            and (input.UserInputType == Enum.UserInputType.MouseMovement
-            or input.UserInputType == Enum.UserInputType.Touch) then
-            local delta = input.Position - cameraTPDragStart
-            if math.abs(delta.X) > 4 or math.abs(delta.Y) > 4 then
-                cameraTPMoved = true
-            end
-
-            local targetPosition = UDim2.new(
-                cameraTPStartPosition.X.Scale,
-                cameraTPStartPosition.X.Offset + delta.X,
-                cameraTPStartPosition.Y.Scale,
-                cameraTPStartPosition.Y.Offset + delta.Y
-            )
-            CameraTPButton.Position = CameraTPButton.Position:Lerp(targetPosition, 0.32)
-        end
-    end)
-
-    connect(CameraTPButton.MouseButton1Click, function()
-        if cameraTPMoved then
-            cameraTPMoved = false
-            return
-        end
-        startCameraTP()
-    end)
-end
-
-createCameraTPFloatingButton()
-
-
-local updateSpectateStopButton
-
-local function stopSpectating(disableFeature)
-    local camera = Workspace.CurrentCamera
-    if camera then
-        local character = LocalPlayer.Character
-        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-        camera.CameraType = Enum.CameraType.Custom
-        if humanoid then
-            camera.CameraSubject = humanoid
-        end
-    end
-
-    Config.SpectateActive = false
-    Config.SpectateTarget = nil
-
-    if disableFeature then
-        Config.SpectateEnabled = false
-    end
-
-    if updateSpectateStopButton then
-        updateSpectateStopButton()
-    end
-end
-
-local function spectatePlayer(player)
-    if not Config.SpectateEnabled then
-        notify("Enable spectate first")
-        return
-    end
-
-    if not player or player == LocalPlayer then
-        notify("Invalid spectate target")
-        return
-    end
-
-    local character, humanoid = getCharacter(player)
-    if not character or not humanoid then
-        notify("Player is not available")
-        return
-    end
-
-    local camera = Workspace.CurrentCamera
-    if not camera then
-        notify("Camera is not available")
-        return
-    end
-
-    Config.SpectateTarget = player
-    Config.SpectateActive = true
-    camera.CameraType = Enum.CameraType.Custom
-    camera.CameraSubject = humanoid
-    if updateSpectateStopButton then
-        updateSpectateStopButton()
-    end
-    notify("Spectating " .. player.DisplayName)
-end
-
-local function createSpectatePlayerButton(player, parent)
-    parent = parent or Content
-
-    local holder = Instance.new("Frame")
-    holder.Size = UDim2.new(1, 0, 0, 42)
-    holder.BackgroundColor3 = Color3.fromRGB(23, 27, 37)
-    holder.BorderSizePixel = 0
-    holder.Parent = parent
-    Instance.new("UICorner", holder).CornerRadius = UDim.new(0, 8)
-
-    local nameLabel = Instance.new("TextLabel")
-    nameLabel.Position = UDim2.fromOffset(12, 3)
-    nameLabel.Size = UDim2.new(1, -112, 0, 20)
-    nameLabel.BackgroundTransparency = 1
-    nameLabel.Text = player.DisplayName
-    nameLabel.TextColor3 = Color3.fromRGB(230, 235, 245)
-    nameLabel.TextSize = 11
-    nameLabel.Font = Enum.Font.GothamBold
-    nameLabel.TextXAlignment = Enum.TextXAlignment.Left
-    nameLabel.Parent = holder
-
-    local userLabel = Instance.new("TextLabel")
-    userLabel.Position = UDim2.fromOffset(12, 21)
-    userLabel.Size = UDim2.new(1, -112, 0, 15)
-    userLabel.BackgroundTransparency = 1
-    userLabel.Text = "@" .. player.Name
-    userLabel.TextColor3 = Color3.fromRGB(130, 140, 165)
-    userLabel.TextSize = 9
-    userLabel.Font = Enum.Font.Gotham
-    userLabel.TextXAlignment = Enum.TextXAlignment.Left
-    userLabel.Parent = holder
-
-    local action = Instance.new("TextButton")
-    action.AnchorPoint = Vector2.new(1, 0.5)
-    action.Position = UDim2.new(1, -10, 0.5, 0)
-    action.Size = UDim2.fromOffset(76, 26)
-    action.BackgroundColor3 = Color3.fromRGB(125, 65, 205)
-    action.BorderSizePixel = 0
-    action.AutoButtonColor = false
-    action.Text = "SPECTATE"
-    action.TextColor3 = Color3.new(1, 1, 1)
-    action.TextSize = 8
-    action.Font = Enum.Font.GothamBold
-    action.Parent = holder
-    Instance.new("UICorner", action).CornerRadius = UDim.new(0, 7)
-
-    connect(action.MouseButton1Click, function()
-        spectatePlayer(player)
-    end)
-
-    return holder
-end
-
-connect(RunService.RenderStepped, function()
-    if not KeyVerified or not Config.SpectateActive then return end
-
-    local target = Config.SpectateTarget
-    local camera = Workspace.CurrentCamera
-
-    if not target or target.Parent ~= Players or not camera then
-        stopSpectating()
-        return
-    end
-
-    local character, humanoid = getCharacter(target)
-    if humanoid and humanoid.Parent then
-        camera.CameraType = Enum.CameraType.Custom
-        camera.CameraSubject = humanoid
-    end
-end)
-
-connect(Players.PlayerRemoving, function(player)
-    if Config.SpectateTarget == player then
-        stopSpectating()
-        notify("Spectate target left the server")
-    end
-end)
-
-connect(LocalPlayer.CharacterAdded, function()
-    if not Config.SpectateActive then
-        task.wait(0.1)
-        local camera = Workspace.CurrentCamera
-        local character = LocalPlayer.Character
-        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-        if camera and humanoid then
-            camera.CameraType = Enum.CameraType.Custom
-            camera.CameraSubject = humanoid
-        end
-    end
-end)
-
 local function buildTeleport()
     createContentLayout()
-    createSection("Camera TP")
+    createSection("Teleport To Player")
 
-    do
-        local holder = Instance.new("Frame")
-        holder.Size = UDim2.new(1, 0, 0, 42)
-        holder.BackgroundTransparency = 1
-        holder.Parent = Content
-
-        local viewButton = Instance.new("TextButton")
-        viewButton.Size = UDim2.new(1, 0, 0, 42)
-        viewButton.BackgroundColor3 = Color3.fromRGB(23, 27, 37)
-        viewButton.BorderSizePixel = 0
-        viewButton.AutoButtonColor = false
-        viewButton.Text = ""
-        viewButton.Parent = holder
-        Instance.new("UICorner", viewButton).CornerRadius = UDim.new(0, 8)
-
-        local check = Instance.new("Frame")
-        check.Position = UDim2.fromOffset(10, 12)
-        check.Size = UDim2.fromOffset(18, 18)
-        check.BackgroundColor3 = Config.ViewCameraTP and Color3.fromRGB(145, 75, 235) or Color3.fromRGB(38, 43, 56)
-        check.BorderSizePixel = 0
-        check.Parent = viewButton
-        Instance.new("UICorner", check).CornerRadius = UDim.new(0, 5)
-
-        local checkText = Instance.new("TextLabel")
-        checkText.Size = UDim2.fromScale(1, 1)
-        checkText.BackgroundTransparency = 1
-        checkText.Text = Config.ViewCameraTP and "✓" or ""
-        checkText.TextColor3 = Color3.new(1, 1, 1)
-        checkText.Font = Enum.Font.GothamBold
-        checkText.TextSize = 12
-        checkText.Parent = check
-
-        local viewLabel = Instance.new("TextLabel")
-        viewLabel.Position = UDim2.fromOffset(38, 0)
-        viewLabel.Size = UDim2.new(1, -82, 1, 0)
-        viewLabel.BackgroundTransparency = 1
-        viewLabel.Text = "View Camera TP"
-        viewLabel.TextColor3 = Color3.fromRGB(220, 225, 235)
-        viewLabel.TextSize = 12
-        viewLabel.Font = Enum.Font.GothamMedium
-        viewLabel.TextXAlignment = Enum.TextXAlignment.Left
-        viewLabel.Parent = viewButton
-
-        local arrowButton = Instance.new("TextButton")
-        arrowButton.AnchorPoint = Vector2.new(1, 0.5)
-        arrowButton.Position = UDim2.new(1, -8, 0.5, 0)
-        arrowButton.Size = UDim2.fromOffset(34, 32)
-        arrowButton.BackgroundColor3 = Color3.fromRGB(35, 27, 48)
-        arrowButton.BorderSizePixel = 0
-        arrowButton.AutoButtonColor = false
-        arrowButton.Text = "›"
-        arrowButton.TextColor3 = Color3.fromRGB(205, 175, 245)
-        arrowButton.TextSize = 21
-        arrowButton.Font = Enum.Font.GothamBold
-        arrowButton.Parent = viewButton
-        Instance.new("UICorner", arrowButton).CornerRadius = UDim.new(0, 8)
-
-        local lockRow = Instance.new("TextButton")
-        lockRow.Position = UDim2.fromOffset(0, 47)
-        lockRow.Size = UDim2.new(1, 0, 0, 38)
-        lockRow.BackgroundColor3 = Color3.fromRGB(27, 23, 38)
-        lockRow.BorderSizePixel = 0
-        lockRow.AutoButtonColor = false
-        lockRow.Text = ""
-        lockRow.Visible = false
-        lockRow.Parent = holder
-        Instance.new("UICorner", lockRow).CornerRadius = UDim.new(0, 8)
-
-        local lockCheck = Instance.new("Frame")
-        lockCheck.Position = UDim2.fromOffset(10, 10)
-        lockCheck.Size = UDim2.fromOffset(18, 18)
-        lockCheck.BackgroundColor3 = Config.CameraTPButtonLocked and Color3.fromRGB(145, 75, 235) or Color3.fromRGB(38, 43, 56)
-        lockCheck.BorderSizePixel = 0
-        lockCheck.Parent = lockRow
-        Instance.new("UICorner", lockCheck).CornerRadius = UDim.new(0, 5)
-
-        local lockCheckText = Instance.new("TextLabel")
-        lockCheckText.Size = UDim2.fromScale(1, 1)
-        lockCheckText.BackgroundTransparency = 1
-        lockCheckText.Text = Config.CameraTPButtonLocked and "✓" or ""
-        lockCheckText.TextColor3 = Color3.new(1, 1, 1)
-        lockCheckText.Font = Enum.Font.GothamBold
-        lockCheckText.TextSize = 12
-        lockCheckText.Parent = lockCheck
-
-        local lockLabel = Instance.new("TextLabel")
-        lockLabel.Position = UDim2.fromOffset(38, 0)
-        lockLabel.Size = UDim2.new(1, -50, 1, 0)
-        lockLabel.BackgroundTransparency = 1
-        lockLabel.Text = "Lock Camera TP button"
-        lockLabel.TextColor3 = Color3.fromRGB(205, 210, 225)
-        lockLabel.TextSize = 11
-        lockLabel.Font = Enum.Font.GothamMedium
-        lockLabel.TextXAlignment = Enum.TextXAlignment.Left
-        lockLabel.Parent = lockRow
-
-        local panelOpen = false
-        local function refreshCameraTPPanel()
-            check.BackgroundColor3 = Config.ViewCameraTP and Color3.fromRGB(145, 75, 235) or Color3.fromRGB(38, 43, 56)
-            checkText.Text = Config.ViewCameraTP and "✓" or ""
-            lockRow.Visible = Config.ViewCameraTP and panelOpen
-            holder.Size = UDim2.new(1, 0, 0, lockRow.Visible and 89 or 42)
-            arrowButton.Text = panelOpen and "⌄" or "›"
-            lockCheck.BackgroundColor3 = Config.CameraTPButtonLocked and Color3.fromRGB(145, 75, 235) or Color3.fromRGB(38, 43, 56)
-            lockCheckText.Text = Config.CameraTPButtonLocked and "✓" or ""
-        end
-
-        connect(viewButton.MouseButton1Click, function()
-            Config.ViewCameraTP = not Config.ViewCameraTP
-            if not Config.ViewCameraTP then
-                panelOpen = false
-                if Config.CameraTPActive then stopCameraTP(true) end
-            end
-            refreshCameraTPPanel()
-            updateCameraTPButton()
-            notify(Config.ViewCameraTP and "View Camera TP enabled" or "View Camera TP disabled")
-        end)
-
-        connect(arrowButton.MouseButton1Click, function()
-            if not Config.ViewCameraTP then return end
-            panelOpen = not panelOpen
-            refreshCameraTPPanel()
-        end)
-
-        connect(lockRow.MouseButton1Click, function()
-            Config.CameraTPButtonLocked = not Config.CameraTPButtonLocked
-            refreshCameraTPPanel()
-            notify(Config.CameraTPButtonLocked and "Camera TP button locked" or "Camera TP button unlocked")
-        end)
-
-        refreshCameraTPPanel()
-    end
-
-    createSlider("Camera TP Speed", 1, 200, 1, 140, function(v)
-        Config.CameraTPSpeed = v
-    end)
-    Config.CameraTPSpeed = 140
-
-    local teleportPlayerList
-    local teleportRefreshRow
-    local refreshTeleportList
-
-    local spectateList
-    local spectateRefreshRow
-    local refreshSpectateList
-    local spectateStopButton
-
-    createSection("Teleport to Player & Spectate Player")
-
-    createToggle("Teleport to player", Config.TeleportEnabled, function(v)
+    createSimpleToggle("Enable Teleport", Config.TeleportEnabled, function(v)
         Config.TeleportEnabled = v
-        if v then
-            notify("Teleport to player enabled")
-        else
-            if teleportPlayerList then teleportPlayerList.Visible = false end
-            if teleportRefreshRow then teleportRefreshRow.Visible = false end
-            notify("Teleport to player disabled")
-        end
-
-        task.defer(function()
-            if CurrentTab == "Teleport" then
-                selectTab("Teleport", buildTeleport)
-            end
-        end)
+        notify(v and "Teleport enabled" or "Teleport disabled")
     end)
 
-    if Config.TeleportEnabled then
-        createSection("Teleport Players")
-
-        teleportRefreshRow = Instance.new("Frame")
-        teleportRefreshRow.Size = UDim2.new(1, 0, 0, 34)
-        teleportRefreshRow.BackgroundTransparency = 1
-        teleportRefreshRow.Parent = Content
-
-        local teleportRefreshButton = Instance.new("TextButton")
-        teleportRefreshButton.Size = UDim2.new(1, 0, 1, 0)
-        teleportRefreshButton.BackgroundColor3 = Color3.fromRGB(35, 29, 48)
-        teleportRefreshButton.BorderSizePixel = 0
-        teleportRefreshButton.AutoButtonColor = false
-        teleportRefreshButton.Text = "↻  Refresh Players"
-        teleportRefreshButton.TextColor3 = Color3.fromRGB(220, 205, 245)
-        teleportRefreshButton.TextSize = 11
-        teleportRefreshButton.Font = Enum.Font.GothamBold
-        teleportRefreshButton.Parent = teleportRefreshRow
-        Instance.new("UICorner", teleportRefreshButton).CornerRadius = UDim.new(0, 8)
-
-        teleportPlayerList = Instance.new("Frame")
-        teleportPlayerList.Size = UDim2.new(1, 0, 0, 0)
-        teleportPlayerList.AutomaticSize = Enum.AutomaticSize.Y
-        teleportPlayerList.BackgroundTransparency = 1
-        teleportPlayerList.Parent = Content
-
-        local teleportLayout = Instance.new("UIListLayout")
-        teleportLayout.Padding = UDim.new(0, 8)
-        teleportLayout.SortOrder = Enum.SortOrder.LayoutOrder
-        teleportLayout.Parent = teleportPlayerList
-
-        refreshTeleportList = function(showNotice)
-            for _, child in ipairs(teleportPlayerList:GetChildren()) do
-                if not child:IsA("UIListLayout") then child:Destroy() end
-            end
-
-            if not Config.TeleportEnabled then
-                teleportPlayerList.Visible = false
-                return
-            end
-
-            teleportPlayerList.Visible = true
-            local currentPlayers = getValidPlayers()
-
-            if #currentPlayers == 0 then
-                local empty = Instance.new("TextLabel")
-                empty.Size = UDim2.new(1, 0, 0, 42)
-                empty.BackgroundColor3 = Color3.fromRGB(23, 27, 37)
-                empty.BorderSizePixel = 0
-                empty.Text = "No players available to teleport"
-                empty.TextColor3 = Color3.fromRGB(140, 150, 175)
-                empty.TextSize = 11
-                empty.Font = Enum.Font.GothamMedium
-                empty.Parent = teleportPlayerList
-                Instance.new("UICorner", empty).CornerRadius = UDim.new(0, 8)
-            else
-                for _, targetPlayer in ipairs(currentPlayers) do
-                    local before = Content:GetChildren()
-                    createTeleportPlayerButton(targetPlayer)
-                    local created
-                    for _, child in ipairs(Content:GetChildren()) do
-                        if child:IsA("TextButton") and child ~= teleportRefreshButton and not table.find(before, child) then
-                            created = child
-                            break
-                        end
-                    end
-                    if created then created.Parent = teleportPlayerList end
-                end
-            end
-
-            if showNotice then notify("Teleport player list refreshed") end
-        end
-
-        connect(teleportRefreshButton.MouseButton1Click, function()
-            refreshTeleportList(true)
-        end)
-
-        refreshTeleportList(false)
-    end
-
-    createToggle("Spectate to player", Config.SpectateEnabled, function(v)
-        Config.SpectateEnabled = v
-
-        if not v then
-            stopSpectating(false)
-            notify("Spectate to player disabled")
-        else
-            notify("Spectate to player enabled")
-        end
-
-        task.defer(function()
-            if CurrentTab == "Teleport" then
-                selectTab("Teleport", buildTeleport)
-            end
-        end)
-    end)
-
-    if Config.SpectateEnabled then
-        createSection("Spectate Players")
-
-        spectateStopButton = Instance.new("TextButton")
-        spectateStopButton.Size = UDim2.new(1, 0, 0, 40)
-        spectateStopButton.BackgroundColor3 = Color3.fromRGB(125, 65, 205)
-        spectateStopButton.BorderSizePixel = 0
-        spectateStopButton.AutoButtonColor = false
-        spectateStopButton.Text = "STOP SPECTATING"
-        spectateStopButton.TextColor3 = Color3.new(1, 1, 1)
-        spectateStopButton.TextSize = 10
-        spectateStopButton.Font = Enum.Font.GothamBold
-        spectateStopButton.Visible = Config.SpectateActive
-        spectateStopButton.Parent = Content
-        Instance.new("UICorner", spectateStopButton).CornerRadius = UDim.new(0, 8)
-
-        updateSpectateStopButton = function()
-            if spectateStopButton and spectateStopButton.Parent then
-                spectateStopButton.Visible = Config.SpectateActive
-            end
-        end
-
-        connect(spectateStopButton.MouseButton1Click, function()
-            if Config.SpectateActive then
-                stopSpectating(false)
-                notify("Stopped spectating")
-            end
-        end)
-
-        spectateRefreshRow = Instance.new("Frame")
-        spectateRefreshRow.Size = UDim2.new(1, 0, 0, 34)
-        spectateRefreshRow.BackgroundTransparency = 1
-        spectateRefreshRow.Parent = Content
-
-        local refreshButton = Instance.new("TextButton")
-        refreshButton.Size = UDim2.new(1, 0, 1, 0)
-        refreshButton.BackgroundColor3 = Color3.fromRGB(35, 29, 48)
-        refreshButton.BorderSizePixel = 0
-        refreshButton.AutoButtonColor = false
-        refreshButton.Text = "↻  Refresh Players"
-        refreshButton.TextColor3 = Color3.fromRGB(220, 205, 245)
-        refreshButton.TextSize = 11
-        refreshButton.Font = Enum.Font.GothamBold
-        refreshButton.Parent = spectateRefreshRow
-        Instance.new("UICorner", refreshButton).CornerRadius = UDim.new(0, 8)
-
-        spectateList = Instance.new("Frame")
-        spectateList.Size = UDim2.new(1, 0, 0, 0)
-        spectateList.AutomaticSize = Enum.AutomaticSize.Y
-        spectateList.BackgroundTransparency = 1
-        spectateList.Parent = Content
-
-        local spectateLayout = Instance.new("UIListLayout")
-        spectateLayout.Padding = UDim.new(0, 8)
-        spectateLayout.SortOrder = Enum.SortOrder.LayoutOrder
-        spectateLayout.Parent = spectateList
-
-        refreshSpectateList = function(showNotice)
-            for _, child in ipairs(spectateList:GetChildren()) do
-                if not child:IsA("UIListLayout") then child:Destroy() end
-            end
-
-            if not Config.SpectateEnabled then
-                spectateList.Visible = false
-                return
-            end
-
-            spectateList.Visible = true
-            local currentPlayers = getValidPlayers()
-
-            if #currentPlayers == 0 then
-                local emptySpectate = Instance.new("TextLabel")
-                emptySpectate.Size = UDim2.new(1, 0, 0, 42)
-                emptySpectate.BackgroundColor3 = Color3.fromRGB(23, 27, 37)
-                emptySpectate.BorderSizePixel = 0
-                emptySpectate.Text = "No players available to spectate"
-                emptySpectate.TextColor3 = Color3.fromRGB(140, 150, 175)
-                emptySpectate.TextSize = 11
-                emptySpectate.Font = Enum.Font.GothamMedium
-                emptySpectate.Parent = spectateList
-                Instance.new("UICorner", emptySpectate).CornerRadius = UDim.new(0, 8)
-            else
-                for _, targetPlayer in ipairs(currentPlayers) do
-                    createSpectatePlayerButton(targetPlayer, spectateList)
-                end
-            end
-
-            if showNotice then notify("Spectate player list refreshed") end
-        end
-
-        connect(refreshButton.MouseButton1Click, function()
-            refreshSpectateList(true)
-        end)
-
-        refreshSpectateList(false)
-    end
-
-    task.spawn(function()
-        local lastSignature = ""
-        while Content.Parent do
-            if CurrentTab ~= "Teleport" then
-                break
-            end
-
-            local names = {}
-            for _, targetPlayer in ipairs(getValidPlayers()) do
-                table.insert(names, targetPlayer.UserId .. ":" .. targetPlayer.Name)
-            end
-            table.sort(names)
-            local signature = table.concat(names, "|")
-
-            if signature ~= lastSignature then
-                lastSignature = signature
-                if Config.TeleportEnabled and refreshTeleportList then
-                    refreshTeleportList(false)
-                end
-                if Config.SpectateEnabled and refreshSpectateList then
-                    refreshSpectateList(false)
-                end
-            end
-
-            task.wait(1)
-        end
-    end)
-
-
-end
-
-local function copyLink(link, label)
-    if not link or link == "" or link:find("PASTE_") then
-        notify("Set your " .. label .. " link first")
-        return
-    end
-
-    if typeof(setclipboard) == "function" then
-        setclipboard(link)
-        notify(label .. " link copied")
+    local players = getValidPlayers()
+    if #players == 0 then
+        local none = Instance.new("TextLabel")
+        none.Size = UDim2.new(1, 0, 0, 30)
+        none.BackgroundTransparency = 1
+        none.Text = "No other players in game"
+        none.TextColor3 = Color3.fromRGB(140, 150, 175)
+        none.TextSize = 11
+        none.Font = Enum.Font.GothamMedium
+        none.TextXAlignment = Enum.TextXAlignment.Left
+        none.Parent = Content
     else
-        notify("Select the link and copy it")
+        for _, p in ipairs(players) do
+            createTeleportPlayerButton(p)
+        end
     end
 end
-
-local function createSocialRow(title, link, label)
-    local holder = Instance.new("Frame")
-    holder.Size = UDim2.new(1, 0, 0, 58)
-    holder.BackgroundColor3 = Color3.fromRGB(23, 27, 37)
-    holder.BorderSizePixel = 0
-    holder.Parent = Content
-    Instance.new("UICorner", holder).CornerRadius = UDim.new(0, 8)
-
-    local titleLabel = Instance.new("TextLabel")
-    titleLabel.Position = UDim2.fromOffset(12, 6)
-    titleLabel.Size = UDim2.new(1, -84, 0, 20)
-    titleLabel.BackgroundTransparency = 1
-    titleLabel.Text = title
-    titleLabel.TextColor3 = Color3.fromRGB(230, 235, 245)
-    titleLabel.TextSize = 11
-    titleLabel.Font = Enum.Font.GothamBold
-    titleLabel.TextXAlignment = Enum.TextXAlignment.Left
-    titleLabel.Parent = holder
-
-    local linkBox = Instance.new("TextBox")
-    linkBox.Position = UDim2.fromOffset(12, 28)
-    linkBox.Size = UDim2.new(1, -84, 0, 22)
-    linkBox.BackgroundTransparency = 1
-    linkBox.ClearTextOnFocus = false
-    linkBox.Text = link
-    linkBox.TextColor3 = Color3.fromRGB(140, 150, 175)
-    linkBox.TextSize = 9
-    linkBox.Font = Enum.Font.Gotham
-    linkBox.TextXAlignment = Enum.TextXAlignment.Left
-    linkBox.TextTruncate = Enum.TextTruncate.AtEnd
-    linkBox.Parent = holder
-
-    local copy = Instance.new("TextButton")
-    copy.AnchorPoint = Vector2.new(1, 0.5)
-    copy.Position = UDim2.new(1, -10, 0.5, 0)
-    copy.Size = UDim2.fromOffset(58, 28)
-    copy.BackgroundColor3 = Color3.fromRGB(125, 65, 205)
-    copy.BorderSizePixel = 0
-    copy.AutoButtonColor = false
-    copy.Text = "COPY"
-    copy.TextColor3 = Color3.new(1, 1, 1)
-    copy.TextSize = 9
-    copy.Font = Enum.Font.GothamBold
-    copy.Parent = holder
-    Instance.new("UICorner", copy).CornerRadius = UDim.new(0, 6)
-
-    connect(copy.MouseButton1Click, function()
-        copyLink(linkBox.Text, label)
-    end)
-
-    return holder
-end
-
-connect(LocalPlayer.CharacterAdded, function(char)
-    task.defer(function()
-        local humanoid = char:WaitForChild("Humanoid", 5)
-        if not humanoid or not KeyVerified then return end
-
-        if Config.SpeedHack then
-            humanoid:SetAttribute("ZenithOriginalWalkSpeed", humanoid.WalkSpeed)
-            humanoid.WalkSpeed = Config.WalkSpeedValue
-        end
-
-        if Config.Fly then
-            humanoid.PlatformStand = true
-        end
-    end)
-end)
 
 local function buildAbout()
     createContentLayout()
-    createSocialRow("Discord Zenith", Config.DiscordLink, "Discord")
-    createSocialRow("TIKTOK", Config.TikTokLink, "TikTok")
-    createSocialRow("YOUTUBE", Config.YouTubeLink, "YouTube")
+    createSection("Zenith Hub — About")
 
-    createSection("UPCOMING FEATURES")
+    local function linkButton(label, url)
+        local b = Instance.new("TextButton")
+        b.Size = UDim2.new(1, 0, 0, 38)
+        b.BackgroundColor3 = Color3.fromRGB(23, 27, 37)
+        b.BorderSizePixel = 0
+        b.AutoButtonColor = false
+        b.Text = ""
+        b.Parent = Content
+        Instance.new("UICorner", b).CornerRadius = UDim.new(0, 8)
 
-    local upcomingFeatures = {
-        "Team Check",
-        "Rapid Fire",
-        "Fast Reload"
-    }
+        local l = Instance.new("TextLabel")
+        l.Position = UDim2.fromOffset(12, 0)
+        l.Size = UDim2.new(1, -24, 1, 0)
+        l.BackgroundTransparency = 1
+        l.Text = label
+        l.TextColor3 = Color3.fromRGB(220, 225, 235)
+        l.TextSize = 12
+        l.Font = Enum.Font.GothamMedium
+        l.TextXAlignment = Enum.TextXAlignment.Left
+        l.Parent = b
 
-    for _, featureName in ipairs(upcomingFeatures) do
-        local featureLabel = Instance.new("TextLabel")
-        featureLabel.Size = UDim2.new(1, 0, 0, 28)
-        featureLabel.BackgroundColor3 = Color3.fromRGB(23, 27, 37)
-        featureLabel.BorderSizePixel = 0
-        featureLabel.Text = "• " .. featureName
-        featureLabel.TextColor3 = Color3.fromRGB(190, 195, 210)
-        featureLabel.TextSize = 10
-        featureLabel.Font = Enum.Font.Gotham
-        featureLabel.TextXAlignment = Enum.TextXAlignment.Left
-        featureLabel.Parent = Content
-
-        Instance.new("UICorner", featureLabel).CornerRadius = UDim.new(0, 7)
-
-        local padding = Instance.new("UIPadding")
-        padding.PaddingLeft = UDim.new(0, 12)
-        padding.Parent = featureLabel
+        connect(b.MouseButton1Click, function()
+            pcall(function() setclipboard(url) end)
+            notify("Copied: " .. label)
+        end)
+        return b
     end
+
+    createSection("Links")
+    linkButton("Discord: " .. Config.DiscordLink, Config.DiscordLink)
+    linkButton("TikTok: " .. Config.TikTokLink, Config.TikTokLink)
+    linkButton("YouTube: " .. Config.YouTubeLink, Config.YouTubeLink)
+
+    createSection("Credits")
+    local credit = Instance.new("TextLabel")
+    credit.Size = UDim2.new(1, 0, 0, 40)
+    credit.BackgroundTransparency = 1
+    credit.Text = "Zenith Hub — developed by s1rcxlotus\nModded by you."
+    credit.TextColor3 = Color3.fromRGB(140, 150, 175)
+    credit.TextSize = 11
+    credit.Font = Enum.Font.Gotham
+    credit.TextWrapped = true
+    credit.TextXAlignment = Enum.TextXAlignment.Left
+    credit.Parent = Content
 end
 
-connect(MainTab.MouseButton1Click, function()
+hideMainMenu = function()
+    ScreenGui.Enabled = false
+end
+
+MainTab.MouseButton1Click:Connect(function()
     selectTab("Main", buildMain)
 end)
-
-connect(VisualTab.MouseButton1Click, function()
+VisualTab.MouseButton1Click:Connect(function()
     selectTab("ESP", buildVisuals)
 end)
-
-connect(GarapalTab.MouseButton1Click, function()
+GarapalTab.MouseButton1Click:Connect(function()
     selectTab("Mics", buildGarapal)
 end)
-
-connect(TeleportTab.MouseButton1Click, function()
+TeleportTab.MouseButton1Click:Connect(function()
     selectTab("Teleport", buildTeleport)
 end)
-
-connect(AboutTab.MouseButton1Click, function()
+AboutTab.MouseButton1Click:Connect(function()
     selectTab("About", buildAbout)
 end)
 
 selectTab("Main", buildMain)
-
 showMainUI()
 
-local function destroyESP(player)
-    local data = ESP[player]
-    if not data then return end
-
-    for _, object in pairs(data) do
-        if typeof(object) == "Instance" and object.Parent then
-            object:Destroy()
-        end
-    end
-
-    ESP[player] = nil
-end
-
-local function createESP(player)
-    if player == LocalPlayer then return end
-    destroyESP(player)
-
-    local highlight = Instance.new("Highlight")
-    highlight.Name = "PlayerToolBox"
-    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-    highlight.FillTransparency = 1
-    highlight.OutlineTransparency = 0
-    highlight.Enabled = false
-    highlight.Parent = ESPFolder
-
-    local billboard = Instance.new("BillboardGui")
-    billboard.Name = "PlayerToolTag"
-    billboard.Size = UDim2.fromOffset(170, 70)
-    billboard.StudsOffset = Vector3.new(0, 3, 0)
-    billboard.AlwaysOnTop = true
-    billboard.Enabled = false
-    billboard.Parent = ScreenGui
-
-    local container = Instance.new("Frame")
-    container.Size = UDim2.fromScale(1, 1)
-    container.BackgroundTransparency = 1
-    container.Parent = billboard
-
-    local nameLabel = Instance.new("TextLabel")
-    nameLabel.Name = "Name"
-    nameLabel.Size = UDim2.new(1, 0, 0, 22)
-    nameLabel.BackgroundTransparency = 1
-    nameLabel.TextColor3 = Color3.new(1, 1, 1)
-    nameLabel.TextStrokeTransparency = 0.4
-    nameLabel.Font = Enum.Font.GothamBold
-    nameLabel.TextSize = 12
-    nameLabel.Parent = container
-
-    local distanceLabel = Instance.new("TextLabel")
-    distanceLabel.Name = "Distance"
-    distanceLabel.Position = UDim2.fromOffset(0, 20)
-    distanceLabel.Size = UDim2.new(1, 0, 0, 18)
-    distanceLabel.BackgroundTransparency = 1
-    distanceLabel.TextColor3 = Color3.fromRGB(205, 210, 220)
-    distanceLabel.TextStrokeTransparency = 0.5
-    distanceLabel.Font = Enum.Font.Gotham
-    distanceLabel.TextSize = 10
-    distanceLabel.Parent = container
-
-    local healthBackground = Instance.new("Frame")
-    healthBackground.Position = UDim2.fromOffset(-8, 0)
-    healthBackground.Size = UDim2.fromOffset(4, 35)
-    healthBackground.BackgroundColor3 = Color3.fromRGB(45, 45, 50)
-    healthBackground.BorderSizePixel = 0
-    healthBackground.Parent = container
-
-    local healthFill = Instance.new("Frame")
-    healthFill.AnchorPoint = Vector2.new(0, 1)
-    healthFill.Position = UDim2.fromScale(0, 1)
-    healthFill.Size = UDim2.fromScale(1, 1)
-    healthFill.BackgroundColor3 = Color3.fromRGB(70, 220, 110)
-    healthFill.BorderSizePixel = 0
-    healthFill.Parent = healthBackground
-
-    local character = getCharacter(player)
-    if character then
-        local root = character:FindFirstChild("HumanoidRootPart")
-        local head = character:FindFirstChild("Head")
-        highlight.Adornee = character
-        billboard.Adornee = head or root
-    end
-
-    ESP[player] = {
-        Highlight = highlight,
-        Billboard = billboard,
-        Name = nameLabel,
-        Distance = distanceLabel,
-        HealthBackground = healthBackground,
-        HealthFill = healthFill,
-    }
-end
-
-for _, player in ipairs(Players:GetPlayers()) do
-    createESP(player)
-end
-
-connect(Players.PlayerAdded, function(player)
-    createESP(player)
-    connect(player.CharacterAdded, function()
-        task.defer(function()
-            if Players:FindFirstChild(player.Name) then
-                createESP(player)
-            end
-        end)
-    end)
-end)
-connect(Players.PlayerRemoving, destroyESP)
-
-
-connect(RunService.RenderStepped, function()
-    if not KeyVerified then return end
-    Camera = Workspace.CurrentCamera
-    if not Camera then return end
-
-    local viewport = Camera.ViewportSize
-    FOVCircle.Position = UDim2.fromOffset(viewport.X / 2, viewport.Y / 2)
-    FOVCircle.Size = UDim2.fromOffset(Config.FOVSize * 2, Config.FOVSize * 2)
-    FOVCircle.Visible = Config.FOVEnabled and Config.TrackingEnabled
-
-    if Config.TrackingEnabled then
-        local target = getTarget()
-
-        if target then
-            local character = getCharacter(target)
-            if character then
-                local part = getAimPart(character)
-
-                if part then
-                    local desired = CFrame.lookAt(
-                        Camera.CFrame.Position,
-                        part.Position
-                    )
-
-                    local alpha = math.clamp(Config.Smoothness, 0.1, 0.9)
-                    Camera.CFrame = Camera.CFrame:Lerp(desired, alpha)
-                end
-            end
-        end
-    end
-
-    for player, data in pairs(ESP) do
-        local character, humanoid, root = getCharacter(player)
-
-        if Config.ESPEnabled and character then
-            local color = Config.BoxColor
-
-            if data.Highlight then
-                data.Highlight.Adornee = character
-                data.Highlight.OutlineColor = color
-                data.Highlight.Enabled = Config.BoxESP
-            end
-
-            if data.Billboard then
-                data.Billboard.Adornee = character:FindFirstChild("Head") or root
-                data.Billboard.Enabled = Config.NameTags or Config.Distance or Config.HealthBar
-            end
-
-            if data.Name then
-                data.Name.Visible = Config.NameTags
-                data.Name.Text = player.DisplayName
-                data.Name.TextColor3 = color
-            end
-
-            if data.Distance then
-                data.Distance.Visible = Config.Distance
-
-                local localCharacter = LocalPlayer.Character
-                local localRoot = localCharacter and localCharacter:FindFirstChild("HumanoidRootPart")
-
-                if localRoot then
-                    local distance = (localRoot.Position - root.Position).Magnitude
-                    data.Distance.Text = string.format("%d m", math.floor(distance + 0.5))
-                else
-                    data.Distance.Text = ""
-                end
-            end
-
-            if data.HealthBackground and data.HealthFill then
-                data.HealthBackground.Visible = Config.HealthBar
-                data.HealthFill.Visible = Config.HealthBar
-
-                local healthRatio = math.clamp(
-                    humanoid.Health / math.max(humanoid.MaxHealth, 1),
-                    0,
-                    1
-                )
-
-                data.HealthFill.Size = UDim2.new(1, 0, healthRatio, 0)
-                data.HealthFill.BackgroundColor3 =
-                    Color3.fromRGB(70 + (1 - healthRatio) * 185,
-                                   220 * healthRatio,
-                                   80)
-            end
+connect(UserInputService.InputBegan, function(input, processed)
+    if processed then return end
+    if input.KeyCode == Enum.KeyCode.RightControl then
+        if ScreenGui.Enabled then
+            ScreenGui.Enabled = false
         else
-            if data.Highlight then
-                data.Highlight.Enabled = false
-            end
-            if data.Billboard then
-                data.Billboard.Enabled = false
-            end
+            ScreenGui.Enabled = true
         end
     end
 end)
 
-
-connect(AimToggle.MouseButton1Click, function()
-    if aimMoved then
-        aimMoved = false
-        return
-    end
-    updateAimButtonState(not Config.TrackingEnabled)
-end)
-
-
-local ReopenButton = Instance.new("ImageButton")
-ReopenButton.Name = "MenuReopenButton"
-ReopenButton.AnchorPoint = Vector2.new(1, 1)
-ReopenButton.Position = UDim2.new(1, -18, 1, -18)
-ReopenButton.Size = UDim2.fromOffset(52, 52)
-ReopenButton.BackgroundTransparency = 1
-ReopenButton.Image = "rbxassetid://110688253549566"
-ReopenButton.ScaleType = Enum.ScaleType.Fit
-ReopenButton.Visible = false
-ReopenButton.ZIndex = 1000
-ReopenButton.Parent = ScreenGui
-
-Instance.new("UICorner", ReopenButton).CornerRadius = UDim.new(0, 12)
-
-local reopenDragging = false
-local reopenDragStart
-local reopenStartPosition
-local reopenMoved = false
-
-connect(ReopenButton.InputBegan, function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-
-        reopenDragging = true
-        reopenMoved = false
-        reopenDragStart = input.Position
-        reopenStartPosition = ReopenButton.Position
-
-        local changed
-        changed = input.Changed:Connect(function()
-            if input.UserInputState == Enum.UserInputState.End then
-                reopenDragging = false
-                changed:Disconnect()
-            end
-        end)
-    end
-end)
-
-connect(UserInputService.InputChanged, function(input)
-    if reopenDragging and (
-        input.UserInputType == Enum.UserInputType.MouseMovement
-        or input.UserInputType == Enum.UserInputType.Touch
-    ) then
-        local delta = input.Position - reopenDragStart
-
-        if math.abs(delta.X) > 4 or math.abs(delta.Y) > 4 then
-            reopenMoved = true
+task.spawn(function()
+    while task.wait(5) do
+        if ScreenGui.Enabled and CurrentTab == "Teleport" then
+            selectTab("Teleport", buildTeleport)
         end
-
-        local targetPosition = UDim2.new(
-            reopenStartPosition.X.Scale,
-            reopenStartPosition.X.Offset + delta.X,
-            reopenStartPosition.Y.Scale,
-            reopenStartPosition.Y.Offset + delta.Y
-        )
-        ReopenButton.Position = ReopenButton.Position:Lerp(targetPosition, 0.32)
     end
 end)
 
-hideMainMenu = function()
-    Main.Visible = false
-    ReopenButton.Visible = true
-end
-
-local function showMainMenu()
-    Main.Visible = true
-    ReopenButton.Visible = false
-end
-
-connect(ReopenButton.Activated, function()
-    if reopenMoved then
-        reopenMoved = false
-        return
-    end
-    showMainMenu()
-end)
-
-connect(ReopenButton.MouseButton1Click, function()
-    if reopenMoved then
-        reopenMoved = false
-        return
-    end
-    showMainMenu()
-end)
+notify("Zenith Hub loaded — Right Ctrl to toggle UI")
