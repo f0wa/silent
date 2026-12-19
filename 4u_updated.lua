@@ -1,3 +1,4 @@
+```lua
 local players = game:GetService("Players")
 local userInputService = game:GetService("UserInputService")
 local runService = game:GetService("RunService")
@@ -191,17 +192,13 @@ else
     SA2_Prediction = 0,
     SA2_GetTarget = "Closest",
     SA2_AimMethods = { "Raycast" },
-    -- kept deliberately generic (substring match, case-insensitive) rather than hardcoding
-    -- one game's exact remote name, so this works whether you're in Alkedion, Aladia, or
-    -- anything else - "alkedion"/"aladia" are included in case either game literally names
-    -- a remote after itself, but the real matches in practice are usually the keyword ones.
     SA2_RemoteNames = {
       "hit", "bullet", "projectile", "hitscan", "shoot", "fire", "damage", "attack",
       "alkedion", "aladia",
     },
     SA2_Key = Enum.KeyCode.R,
     RapidFire = false,
-    RapidFireRate = 20,  -- replayed shots per second while a valid target is in view
+    RapidFireRate = 20,
     RapidFireFOV = 60,
     Triggerbot = false,
     TriggerbotRate = 100,
@@ -211,6 +208,7 @@ else
     TriggerbotFOVColor = Color3.fromRGB(255, 90, 170),
     TriggerbotFOVTargetColor = Color3.fromRGB(255, 255, 255),
     TriggerbotFOVTransparency = 0.9,
+    AntiKick = true,
   }
 
   v5 = {}
@@ -1574,16 +1572,9 @@ else
   end
 
   -- ==========================================================================
-  -- Rapid Fire: captures a REAL FireServer/InvokeServer call the game itself
-  -- makes the moment you fire normally, then can replay that exact call on an
-  -- interval. This never guesses a remote name, argument order, or argument
-  -- shape for any specific game (Alkedion, Aladia, or otherwise) - it only
-  -- replays what the game's own script already sent once for real. If nothing
-  -- has been captured yet (you haven't fired since loading, or this executor
-  -- lacks hookmetamethod/newcclosure/getnamecallmethod/checkcaller), it falls
-  -- back to spamming Tool:Activate()/Deactivate(), same as Triggerbot does.
+  -- Rapid Fire
   -- ==========================================================================
-  local lastFireCall = nil -- { Remote, Method, Args, Time }
+  local lastFireCall = nil
 
   local function startFireCapture()
     if type(hookmetamethod) ~= "function" or type(newcclosure) ~= "function"
@@ -1594,8 +1585,6 @@ else
     local oldNamecall
     oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(...)
       if checkcaller() then
-        -- this call came from us (including our own replay below) - never
-        -- re-capture it, just pass it straight through.
         return oldNamecall(...)
       end
 
@@ -1633,8 +1622,6 @@ else
       return
     end
 
-    -- reuses the same target picker the Triggerbot uses, so Team Check and
-    -- Wall Check both apply to Rapid Fire exactly like they do for Triggerbot.
     local target = f32(v4.RapidFireFOV)
     if not target then
       return
@@ -1665,6 +1652,57 @@ else
       end
     end
   end)
+
+  -- ==========================================================================
+  -- Client-side Anti-Kick (blocks LocalPlayer:Kick & Idled AFK kicks only)
+  -- ==========================================================================
+  local antiKickConnections = {}
+  local antiKickHookInstalled = false
+
+  local function setAntiAFK(enabled)
+    for _, conn in ipairs(antiKickConnections) do
+      pcall(function() conn:Disconnect() end)
+    end
+    table.clear(antiKickConnections)
+
+    if not enabled or typeof(getconnections) ~= "function" then
+      return
+    end
+
+    pcall(function()
+      for _, conn in ipairs(getconnections(localPlayer.Idled)) do
+        if conn.Disable then
+          conn:Disable()
+          table.insert(antiKickConnections, conn)
+        end
+      end
+    end)
+  end
+
+  local function installAntiKickHook()
+    if antiKickHookInstalled then
+      return
+    end
+    if type(hookmetamethod) ~= "function" or type(newcclosure) ~= "function"
+      or type(getnamecallmethod) ~= "function" then
+      return
+    end
+
+    local oldNamecall
+    oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
+      if v4.AntiKick and self == localPlayer and getnamecallmethod() == "Kick" then
+        if type(checkcaller) ~= "function" or not checkcaller() then
+          return nil
+        end
+      end
+      return oldNamecall(self, ...)
+    end))
+
+    antiKickHookInstalled = true
+  end
+
+  installAntiKickHook()
+  setAntiAFK(v4.AntiKick)
 
   v23 = {
     targetPart = nil,
@@ -1930,7 +1968,6 @@ else
           return p39
         end
 
--- https://discord.gg/hkQAMzyGum
         return p39
       end
 
@@ -2355,7 +2392,6 @@ else
     f36("Box ESP", v4.BoxESP, function(boxESP) v4.BoxESP = boxESP end)
     f36("Name Tags", v4.NameTags, function(nameTags) v4.NameTags = nameTags end)
     f36("Distance", v4.Distance, function(distance) v4.Distance = distance end)
-    -- was read by the ESP update loop but never had a toggle, so it could never turn on
     f36("Health Bar", v4.HealthBar, function(healthBar2) v4.HealthBar = healthBar2 end)
   end
 
@@ -2877,6 +2913,17 @@ else
 
   function f50()
     f6()
+    f37("PROTECTION")
+
+    f34("Anti-Kick", v4.AntiKick, function(enabled)
+      v4.AntiKick = enabled
+      if enabled then
+        installAntiKickHook()
+      end
+      setAntiAFK(enabled)
+      f27(enabled and "Anti-Kick enabled" or "Anti-Kick disabled")
+    end)
+
     f37("PERFORMANCE")
 
     f34("FPS Meter", v27, function(p68)
@@ -3525,3 +3572,4 @@ else
   aimToggle.Parent = playerVisualizationTool
   aimToggle.Visible = true
 end
+```
